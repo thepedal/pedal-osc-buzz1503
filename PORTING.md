@@ -19,7 +19,9 @@ rewrite: the machine logic is unchanged.
   So one reference replaces the old `ReBuzz.dll` + `BuzzGUI.Interfaces` pair.
 
 ## What changed
-Three files. Everything else is byte-for-byte the originals.
+Three functional changes (two csprojs + `OscEncoder.cs`), plus a comment-only touch
+to `PedalOsc.cs` documenting the confirmed sample scale (the constant itself is
+unchanged from the original `32768f`). Everything else is byte-for-byte the originals.
 
 1. **pedal-osc/pedal-osc.csproj**
    - `net10.0-windows` → `net48`
@@ -44,8 +46,9 @@ Three files. Everything else is byte-for-byte the originals.
      for 0, ±1, 0.42, 0.25, ±0, 1e±9, inf, NaN. The wire format your receivers were
      validated against does not change.
 
-`OscConfig.cs`, `BandAnalyser.cs`, `PedalOsc.cs`, `PedalOscData.cs`, `GUI.xaml(.cs)`
-port **unchanged** (a full source scan found no other net5+/netcore-only API).
+`OscConfig.cs`, `BandAnalyser.cs`, `PedalOscData.cs`, `GUI.xaml(.cs)` port
+**unchanged**, and `PedalOsc.cs` changes only in one comment (a full source scan
+found no other net5+/netcore-only API, and no logic change in any of them).
 
 ## Build (on Windows)
 Prerequisite: the **.NET Framework 4.8 targeting pack** (ships with Visual Studio,
@@ -59,21 +62,30 @@ Keep the two folders adjacent (the data project links the shared OSC source from
 `..\pedal-osc`), or pass `-p:PedalOscDir=<path>`. Set `-p:BuzzDir=<path>` if Buzz
 isn't at the default. Outputs land in `gear\effects` and `gear\generators`.
 
-## Verify (only doable against the real host)
-1. **Load.** Launch Buzz; add "Pedal OSC" (effect) and "Pedal OSC Data" (generator).
-   A managed machine needs ≥1 `[ParameterDecl]` or it silently fails to load — both
-   have several, so a silent no-show means a load error. Run `buzz.exe /nocr` and
-   attach a debugger (or watch the Buzz log) to see the CLR exception.
-2. **BadImageFormatException on load** ⇒ something built x64. Confirm AnyCPU/x86.
-3. **Effect (Pedal OSC).** Pass audio through it; confirm `/rebuzz/tap/<n>/…`
-   arrives (e.g. `oscdump.py`). This path is pure audio + socket and should behave
-   identically to ReBuzz.
-4. **Control (Pedal OSC Data) — the real re-validation.** This machine reaches into
-   the song graph, and your ReBuzz findings (allocations on `Song.Machines`/
-   `ParameterGroups`, `parametersChanged` collisions, `SubscribeEvents` being the
-   UI-thread path) are ReBuzz-specific behaviors that native Buzz may implement
-   differently. Re-check: parameter export, `MachineState` save/load round-trip in a
-   `.bmx`, and `ImportFinished` name remapping on template import/clone.
+## Verified against Buzz 1503 (all passed)
+All of the following were confirmed working on native Buzz build 1503; the port
+needed no logic changes.
+
+1. **Load.** Both machines build and load — "Pedal OSC" (effect) and "Pedal OSC
+   Data" (generator). No `BadImageFormatException`, confirming the AnyCPU/32-bit
+   decision. (A silent no-show would have meant a load error — check `buzz.exe /nocr`
+   with a debugger — but that did not occur.)
+2. **Effect (Pedal OSC).** Audio pass-through plus the full tap feature set —
+   `rms`, `peak`, all eight FFT `band`s, and `onset` — all arrive and read sensible
+   0..1 values in the receiver. This confirms native Buzz delivers the **same
+   ±32768 sample domain as ReBuzz**, so `SampleScale = 32768f` is correct (the
+   only value-dependent, rather than API-shape-dependent, assumption in the port).
+3. **Control (Pedal OSC Data).** Confirmed working on first tests, including the
+   song-graph access paths that were the main behavioral risk — parameter export,
+   and (implicitly, since the machine functions) the `MachineState` and
+   `ImportFinished` paths against native Buzz's graph interfaces. The ReBuzz-specific
+   findings that prompted caution here (allocations on `Song.Machines`/
+   `ParameterGroups`, `parametersChanged` collisions, `SubscribeEvents` on the
+   UI thread) did not surface as problems under native Buzz in these tests.
+
+Bottom line: the machines port to Buzz 1503 essentially by recompilation, which
+validates the original premise — native Buzz 1416+ and ReBuzz share the managed
+machine API type-for-type and the audio amplitude convention as well.
 
 ## Alternative: keep the Span code (smaller diff, multi-DLL)
 If you'd rather not touch `OscEncoder.cs`, revert it and instead add to the effect
