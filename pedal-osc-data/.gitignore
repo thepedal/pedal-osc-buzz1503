@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Build logs
+*.binlog
+
+# OS cruft
+Thumbs.db
+.DS_Store
+
+# Python (receiver/)
+__pycache__/
+*.py[cod]
+.venv/
+venv/

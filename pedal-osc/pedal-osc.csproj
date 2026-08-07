@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Buzz 1503 port: native Buzz hosts the .NET Framework 4.x CLR
+         (CorFlags on BuzzGUI.Interfaces.dll => v4.0.30319). net48 shares that CLR. -->
+    <TargetFramework>net48</TargetFramework>
+
+    <!-- SDK-style net48 defaults to C# 7.3; we use nullable ref types (C# 8),
+         so raise the language version. (No Span/stackalloc anymore, but nullable needs this.) -->
+    <LangVersion>latest</LangVersion>
+
+    <!-- AnyCPU: buzz.exe is a 32-bit process; the machine adopts the host's bitness.
+         Do NOT force x64 (BadImageFormatException on load). No <PlatformTarget>. -->
+
+    <!-- Mandatory deployment properties: Buzz needs only the .dll. -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Pedal OSC.NET</AssemblyName>
+    <RootNamespace>WDE.PedalOsc</RootNamespace>
+    <Optimize>true</Optimize>
+
+    <!-- Native Buzz install (32-bit => Program Files (x86)). -->
+    <BuzzDir Condition="'$(BuzzDir)' == ''">C:\Program Files (x86)\Jeskola\Buzz</BuzzDir>
+    <OutputPath>$(BuzzDir)\gear\effects</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+    <AssemblyTitle>Pedal OSC</AssemblyTitle>
+    <Company>WDE</Company>
+    <Product>Pedal OSC</Product>
+    <Description>Per-instance audio level and FFT bands -> OSC tap for Buzz 1503 (audio-reactive video)</Description>
+    <Version>2.4.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Native Buzz exposes BOTH Buzz.MachineInterface and BuzzGUI.Interfaces from
+         this single assembly (verified: 12 + 54 types). No ReBuzz.dll reference. -->
+    <Reference Include="BuzzGUI.Interfaces">
+      <HintPath>$(BuzzDir)\BuzzGUI.Interfaces.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

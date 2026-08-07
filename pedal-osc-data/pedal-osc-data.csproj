@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Buzz 1503 port: .NET Framework 4.x host => net48. -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+
+    <!-- The settings window is WPF; BuzzGUI.Interfaces also pulls WPF types transitively.
+         UseWPF is supported on SDK-style net48. -->
+    <UseWPF>true</UseWPF>
+
+    <!-- AnyCPU (see effect project). No forced x64. -->
+
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Pedal OSC Data.NET</AssemblyName>
+    <RootNamespace>WDE.PedalOscData</RootNamespace>
+    <Optimize>true</Optimize>
+
+    <BuzzDir Condition="'$(BuzzDir)' == ''">C:\Program Files (x86)\Jeskola\Buzz</BuzzDir>
+    <!-- Control machines are MachineType.Generator with CONTROL_MACHINE, so they
+         deploy to the generators gear folder. -->
+    <OutputPath>$(BuzzDir)\gear\generators</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+    <AssemblyTitle>Pedal OSC Data</AssemblyTitle>
+    <Company>WDE</Company>
+    <Product>Pedal OSC Data</Product>
+    <Description>Transport, tempo, beat/bar phase and multi-machine parameters -> OSC, for Buzz 1503</Description>
+    <Version>2.0.0</Version>
+
+    <!-- Shared source lives in the adjacent pedal-osc repo. Default assumes the
+         two folders are siblings (this port's layout: ..\pedal-osc).
+         Override with: dotnet build -p:PedalOscDir=<path-to-pedal-osc> -->
+    <PedalOscDir Condition="'$(PedalOscDir)' == ''">$(MSBuildThisFileDirectory)..\pedal-osc</PedalOscDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BuzzGUI.Interfaces">
+      <HintPath>$(BuzzDir)\BuzzGUI.Interfaces.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Single source of truth for the wire format: linked, not copied. -->
+    <Compile Include="$(PedalOscDir)\OscEncoder.cs" Link="Shared\OscEncoder.cs" />
+    <Compile Include="$(PedalOscDir)\OscConfig.cs" Link="Shared\OscConfig.cs" />
+  </ItemGroup>
+
+  <Target Name="CheckSharedSources" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(PedalOscDir)\OscConfig.cs')"
+           Text="OscConfig.cs not found at $(PedalOscDir). Keep pedal-osc adjacent, or pass -p:PedalOscDir=&lt;path&gt;." />
+    <Error Condition="!Exists('$(PedalOscDir)\OscEncoder.cs')"
+           Text="OscEncoder.cs not found at $(PedalOscDir). Keep pedal-osc adjacent, or pass -p:PedalOscDir=&lt;path&gt;." />
+  </Target>
+</Project>
