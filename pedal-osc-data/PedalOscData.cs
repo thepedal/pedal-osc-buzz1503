@@ -373,7 +373,55 @@ namespace WDE.PedalOscData
         public int LastBundleBytes => _lastBundleBytes;
         public int DroppedToFit => _droppedToFit;
 
-        /// <summary>All machine names in song order, excluding this machine itself.</summary>
+        /// <summary>
+        /// Natural alpha-numeric order: runs of digits compare by numeric value (so "MX2"
+        /// sorts before "MX10", not after), runs of letters compare case-insensitively.
+        /// Pure managed - no interop - so the machine stays a single dependency-free .dll.
+        /// </summary>
+        sealed class NaturalComparer : IComparer<string>
+        {
+            public static readonly NaturalComparer Instance = new NaturalComparer();
+
+            public int Compare(string? a, string? b)
+            {
+                if (a == null) return b == null ? 0 : -1;
+                if (b == null) return 1;
+
+                int ia = 0, ib = 0;
+                while (ia < a.Length && ib < b.Length)
+                {
+                    if (char.IsDigit(a[ia]) && char.IsDigit(b[ib]))
+                    {
+                        // Measure each digit run, then compare by value (ignoring leading zeros).
+                        int sa = ia; while (ia < a.Length && char.IsDigit(a[ia])) ia++;
+                        int sb = ib; while (ib < b.Length && char.IsDigit(b[ib])) ib++;
+
+                        int za = sa; while (za < ia - 1 && a[za] == '0') za++;
+                        int zb = sb; while (zb < ib - 1 && b[zb] == '0') zb++;
+
+                        int la = ia - za, lb = ib - zb;
+                        if (la != lb) return la - lb;                    // more significant digits => larger
+                        for (int k = 0; k < la; k++)
+                        {
+                            int d = a[za + k] - b[zb + k];
+                            if (d != 0) return d;
+                        }
+                        // Equal value: fewer leading zeros first, for a stable order.
+                        int d0 = (ia - sa) - (ib - sb);
+                        if (d0 != 0) return d0;
+                    }
+                    else
+                    {
+                        int d = char.ToUpperInvariant(a[ia]) - char.ToUpperInvariant(b[ib]);
+                        if (d != 0) return d;
+                        ia++; ib++;
+                    }
+                }
+                return (a.Length - ia) - (b.Length - ib);               // shorter string first
+            }
+        }
+
+        /// <summary>All machine names in the song, alpha-numerically ordered, excluding this machine itself.</summary>
         public string[] GetSongMachineNames()
         {
             try
@@ -384,6 +432,7 @@ namespace WDE.PedalOscData
                 var ms = song.Machines;
                 var list = new List<string>(ms.Count);
                 foreach (var m in ms) if (m.Name != self) list.Add(m.Name);
+                list.Sort(NaturalComparer.Instance);   // alpha-numeric order for the "Machines in song" list
                 return list.ToArray();
             }
             catch { return Array.Empty<string>(); }
